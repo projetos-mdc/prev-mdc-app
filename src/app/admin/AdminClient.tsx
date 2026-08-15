@@ -160,10 +160,9 @@ export default function AdminClient() {
 
   // Modal gestor
   const [modalGestor,  setModalGestor]  = useState<'criar'|'editar'|null>(null)
-  const [formGestor,   setFormGestor]   = useState({ id:'', nome:'', email:'', senha:'', unidade_id:'', novaUnidade:'' })
+  const [formGestor,   setFormGestor]   = useState({ id:'', nome:'', email:'', senha:'', unidade_id:'' })
   const [savingGestor, setSavingGestor] = useState(false)
   const [erroGestor,   setErroGestor]   = useState('')
-  const [modoUnidade,  setModoUnidade]  = useState<'existente'|'nova'>('existente')
 
   // Modal parceiro
   const [modalParceiro,  setModalParceiro]  = useState<'criar'|'editar'|null>(null)
@@ -264,23 +263,22 @@ export default function AdminClient() {
   const gestInativos = gestores.filter(g=>g.status==='inativo').length
 
   // ─── AÇÕES GESTOR ─────────────────────────────────────────────────────────
-  function abrirCriarGestor() { setFormGestor({id:'',nome:'',email:'',senha:'',unidade_id:'',novaUnidade:''}); setModoUnidade('existente'); setErroGestor(''); setModalGestor('criar') }
-  function abrirEditarGestor(g:Gestor) { setFormGestor({id:g.id,nome:g.nome,email:g.email,senha:g.senha,unidade_id:g.unidade_id??'',novaUnidade:''}); setModoUnidade('existente'); setErroGestor(''); setModalGestor('editar') }
+  function abrirCriarGestor() { setFormGestor({id:'',nome:'',email:'',senha:'',unidade_id:''}); setErroGestor(''); setModalGestor('criar') }
+  function abrirEditarGestor(g:Gestor) { setFormGestor({id:g.id,nome:g.nome,email:g.email,senha:g.senha,unidade_id:g.unidade_id??''}); setErroGestor(''); setModalGestor('editar') }
   async function salvarGestor() {
     setErroGestor('')
     if (!formGestor.nome||!formGestor.email||!formGestor.senha){setErroGestor('Preencha todos os campos obrigatórios.');return}
-    if (modoUnidade==='nova' && !formGestor.novaUnidade.trim()){setErroGestor('Digite o nome da nova unidade.');return}
     setSavingGestor(true)
 
     let unidadeId = formGestor.unidade_id
 
-    // Se está criando nova unidade
-    if (modoUnidade==='nova' && formGestor.novaUnidade.trim()) {
+    // Se está criando (sempre criar nova unidade com nome do gestor)
+    if (modalGestor==='criar') {
       try {
         const res = await fetch('/api/unidades', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nome: formGestor.novaUnidade.trim() })
+          body: JSON.stringify({ nome: formGestor.nome.trim() })
         })
         const data = await res.json()
         if (!res.ok) { setSavingGestor(false); setErroGestor('Erro ao criar unidade: '+(data.error||'desconhecido')); return }
@@ -413,31 +411,14 @@ export default function AdminClient() {
 
   const ModalGestor = modalGestor ? (
     <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:1000}}>
-      <div style={{background:'#fff',borderRadius:16,padding:28,width:480,boxShadow:'0 20px 60px rgba(0,0,0,.2)'}}>
+      <div style={{background:'#fff',borderRadius:16,padding:28,width:440,boxShadow:'0 20px 60px rgba(0,0,0,.2)'}}>
         <h3 style={{fontSize:16,fontWeight:700,color:N,margin:'0 0 20px'}}>{modalGestor==='criar'?'+ Novo Gestor':'✏️ Editar Gestor'}</h3>
         <div style={{display:'flex',flexDirection:'column',gap:12}}>
-          {([{l:'Nome *',k:'nome',p:'Nome completo'},{l:'E-mail *',k:'email',p:'email@ex.com'},{l:'Senha *',k:'senha',p:'Senha'}] as {l:string;k:string;p:string}[]).map(f=>(
+          {([{l:'Nome *',k:'nome',p:'Nome completo (será também o nome da unidade)'},{l:'E-mail *',k:'email',p:'email@ex.com'},{l:'Senha *',k:'senha',p:'Senha'}] as {l:string;k:string;p:string}[]).map(f=>(
             <div key={f.k}>{fieldLabel(f.l)}<input value={(formGestor as any)[f.k]} onChange={e=>setFormGestor(v=>({...v,[f.k]:e.target.value}))} style={inp()} placeholder={f.p} /></div>
           ))}
 
-          {/* Unidade - Criar novo ou Selecionar */}
-          {modalGestor==='criar' && (
-            <div>
-              {fieldLabel('Como deseja gerenciar a Unidade?')}
-              <div style={{display:'flex',gap:10,marginBottom:12}}>
-                <button onClick={()=>setModoUnidade('existente')} style={{flex:1,padding:'9px',borderRadius:8,border:`1.5px solid ${modoUnidade==='existente'?G:'#CBD5E1'}`,background:modoUnidade==='existente'?G+'15':'#fff',color:modoUnidade==='existente'?G:'#64748B',fontWeight:600,fontSize:12,cursor:'pointer'}}>📋 Usar Existente</button>
-                <button onClick={()=>setModoUnidade('nova')} style={{flex:1,padding:'9px',borderRadius:8,border:`1.5px solid ${modoUnidade==='nova'?G:'#CBD5E1'}`,background:modoUnidade==='nova'?G+'15':'#fff',color:modoUnidade==='nova'?G:'#64748B',fontWeight:600,fontSize:12,cursor:'pointer'}}>✨ Criar Nova</button>
-              </div>
-
-              {modoUnidade==='existente' ? (
-                <select value={formGestor.unidade_id} onChange={e=>setFormGestor(v=>({...v,unidade_id:e.target.value}))} style={inp()}><option value="">Sem unidade</option>{unidades.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</select>
-              ) : (
-                <input value={formGestor.novaUnidade} onChange={e=>setFormGestor(v=>({...v,novaUnidade:e.target.value}))} style={inp()} placeholder="Digite o nome da nova unidade" />
-              )}
-            </div>
-          )}
-
-          {/* Editar - sempre mostra dropdown */}
+          {/* Só para editar: dropdown de unidade */}
           {modalGestor==='editar' && (
             <div>{fieldLabel('Unidade')}<select value={formGestor.unidade_id} onChange={e=>setFormGestor(v=>({...v,unidade_id:e.target.value}))} style={inp()}><option value="">Sem unidade</option>{unidades.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</select></div>
           )}
