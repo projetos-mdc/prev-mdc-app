@@ -276,9 +276,20 @@ export default function AdminClient() {
 
     // Se está criando nova unidade
     if (modoUnidade==='nova' && formGestor.novaUnidade.trim()) {
-      const {data:novaUn,error:errUn} = await supabase.from('unidades').insert({nome:formGestor.novaUnidade.trim()}).select('id').single()
-      if (errUn) {setSavingGestor(false);setErroGestor('Erro ao criar unidade: '+errUn.message);return}
-      unidadeId = novaUn?.id || ''
+      try {
+        const res = await fetch('/api/unidades', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome: formGestor.novaUnidade.trim() })
+        })
+        const data = await res.json()
+        if (!res.ok) { setSavingGestor(false); setErroGestor('Erro ao criar unidade: '+(data.error||'desconhecido')); return }
+        unidadeId = data.id || ''
+      } catch (err:any) {
+        setSavingGestor(false)
+        setErroGestor('Erro ao criar unidade: '+(err.message||'desconhecido'))
+        return
+      }
     }
 
     const payload={nome:formGestor.nome,email:formGestor.email.toLowerCase().trim(),senha:formGestor.senha,unidade_id:unidadeId||null}
