@@ -648,16 +648,16 @@ export default function GestorDashboard() {
                       <div style={{ fontSize:13, fontWeight:600, color:N }}>{d.paciente_nome}</div>
                       {d.paciente_telefone && <div style={{ fontSize:11, color:'#94A3B8' }}>{d.paciente_telefone}</div>}
                       {d.observacoes && <div style={{ fontSize:11, color:'#94A3B8', fontStyle:'italic' }}>{d.observacoes.substring(0,40)}{d.observacoes.length>40?'...':''}</div>}
-                      <button onClick={() => excluirPaciente(d.id, d.paciente_nome)} title="Excluir paciente"
-                        style={{ marginTop:6, border:'1px solid #FCA5A5', background:'#FEF2F2', color:'#DC2626', padding:'4px 10px', borderRadius:7, fontSize:11, cursor:'pointer' }}>🗑 Excluir</button>
                     </div>
                     <div style={{ fontSize:13, color:N }}>{canal}</div>
                     <div style={{ fontSize:12, color:'#64748B' }}>{new Date(d.data_indicacao).toLocaleDateString('pt-BR')}</div>
-                    <div>
+                    <div style={{ display:'flex', alignItems:'center', gap:8 }}>
                       <select value={d.status} onChange={e => updateStatusDigital(d.id, e.target.value)}
                         style={{ padding:'4px 8px', borderRadius:8, border:`1.5px solid ${(STATUS_CFG[d.status]||STATUS_CFG.aguardando).color}40`, background:(STATUS_CFG[d.status]||STATUS_CFG.aguardando).bg, color:(STATUS_CFG[d.status]||STATUS_CFG.aguardando).color, fontSize:11, fontWeight:600, cursor:'pointer', outline:'none' }}>
                         {Object.entries(STATUS_CFG).map(([val, cfg]) => <option key={val} value={val}>{cfg.label}</option>)}
                       </select>
+                      <button onClick={() => excluirPaciente(d.id, d.paciente_nome)} title="Excluir paciente"
+                        style={{ border:'1px solid #FCA5A5', background:'#FEF2F2', color:'#DC2626', padding:'4px 10px', borderRadius:7, fontSize:11, cursor:'pointer', whiteSpace:'nowrap' }}>🗑 Excluir</button>
                     </div>
                   </div>
                 )
