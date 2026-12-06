@@ -28,13 +28,21 @@ const STATUS_CFG: Record<string, {label:string, color:string, bg:string}> = {
   finalizado: {label:'Finalizado',          color:'#4C1D95', bg:'#EDE9FE'},
 }
 
-type Tab = 'dashboard' | 'indicacoes' | 'parceiros'
+type Tab = 'dashboard' | 'indicacoes' | 'parceiros' | 'digital'
+const CANAIS: {v:string; l:string}[] = [
+  { v:'google',       l:'🔎 Google' },
+  { v:'site',         l:'🌐 Site' },
+  { v:'instagram',    l:'📸 Instagram' },
+  { v:'facebook',     l:'📘 Facebook' },
+  { v:'outras_redes', l:'📱 Outras redes' },
+]
 type Gestor = {id:string; nome:string; email:string; role:string; unidade_id:string; unidades:{nome:string}|null}
 type Indicacao = {
   id:string; paciente_nome:string; paciente_telefone:string;
   observacoes:string|null; status:string; data_indicacao:string;
   pdf_url:string|null; valor_repasse:number|null;
-  parceiros:{nome:string; especialidade:string}|null
+  parceiros:{nome:string; especialidade:string}|null;
+  origem?:string; canal?:string|null
 }
 type Parceiro = {
   id:string; nome:string; email?:string|null; whatsapp:string;
@@ -153,6 +161,7 @@ export default function GestorDashboard() {
   const router = useRouter()
   const [gestor, setGestor] = useState<Gestor|null>(null)
   const [indicacoes, setIndicacoes] = useState<Indicacao[]>([])
+  const [digitais, setDigitais] = useState<Indicacao[]>([])
   const [parceiros, setParceiros] = useState<Parceiro[]>([])
   const [tab, setTab] = useState<Tab>('dashboard')
   const [loading, setLoading] = useState(true)
@@ -180,6 +189,12 @@ export default function GestorDashboard() {
   const [savingInd, setSavingInd] = useState(false)
   const [erroInd, setErroInd] = useState('')
 
+  // Lançamento de origem digital (Google, site, redes sociais)
+  const [modalDig, setModalDig] = useState(false)
+  const [formDig, setFormDig] = useState({ paciente_nome:'', paciente_telefone:'', canal:'google', status:'aguardando', data_indicacao:'', observacoes:'' })
+  const [savingDig, setSavingDig] = useState(false)
+  const [erroDig, setErroDig] = useState('')
+
   function copyLink(text: string, key: string) {
     navigator.clipboard.writeText(text)
     setCopied(key); setTimeout(() => setCopied(null), 2000)
@@ -192,7 +207,10 @@ export default function GestorDashboard() {
       supabase.from('parceiros').select('*')
         .eq('unidade_id', g.unidade_id).order('data_cadastro', { ascending: false }),
     ])
-    setIndicacoes(inds || [])
+    // Separa: indicações de parceiros (usadas nas abas existentes) e lançamentos de origem digital
+    const todas = (inds || []) as Indicacao[]
+    setIndicacoes(todas.filter(i => i.origem !== 'digital'))
+    setDigitais(todas.filter(i => i.origem === 'digital'))
     setParceiros(parts || [])
   }, [])
 
@@ -337,6 +355,35 @@ export default function GestorDashboard() {
     loadData(gestor)
   }
 
+  function abrirNovoDigital() { setFormDig({ paciente_nome:'', paciente_telefone:'', canal:'google', status:'aguardando', data_indicacao: new Date().toISOString().split('T')[0], observacoes:'' }); setErroDig(''); setModalDig(true) }
+  async function salvarDigital() {
+    if (!gestor) return
+    setErroDig('')
+    if (!gestor.unidade_id) { setErroDig('Este gestor não tem unidade vinculada.'); return }
+    if (!formDig.paciente_nome.trim()) { setErroDig('Nome do paciente é obrigatório.'); return }
+    setSavingDig(true)
+    const { error } = await supabase.from('indicacoes').insert({
+      paciente_nome: formDig.paciente_nome.trim(),
+      paciente_telefone: formDig.paciente_telefone.trim() || null,
+      observacoes: formDig.observacoes.trim() || null,
+      origem: 'digital',
+      canal: formDig.canal,
+      modelo: 'consultoria',
+      status: formDig.status,
+      data_indicacao: formDig.data_indicacao || new Date().toISOString(),
+      parceiro_id: null,
+      unidade_id: gestor.unidade_id,
+    })
+    setSavingDig(false)
+    if (error) { setErroDig('Erro: ' + error.message); return }
+    setModalDig(false)
+    loadData(gestor)
+  }
+  async function updateStatusDigital(id: string, novoStatus: string) {
+    await supabase.from('indicacoes').update({ status: novoStatus }).eq('id', id)
+    setDigitais(prev => prev.map(i => i.id === id ? { ...i, status: novoStatus } : i))
+  }
+
   function sair() { localStorage.removeItem('gestor_session'); router.push('/login') }
 
   if (loading) return (
@@ -352,7 +399,16 @@ export default function GestorDashboard() {
     { id:'dashboard',  label:'📊 Dashboard' },
     { id:'indicacoes', label:'📋 Indicações' },
     { id:'parceiros',  label:`👥 Parceiros${pendentes.length > 0 ? ` (${pendentes.length}⚡)` : ''}` },
+    { id:'digital',    label:'🌐 Origem Digital' },
   ]
+
+  // Origem digital filtrada pelo período do dashboard
+  const digitaisFiltradas = digitais.filter(d => {
+    const dt = (d.data_indicacao ?? '').split('T')[0]
+    return dt >= dataIni && dt <= dataFim
+  })
+  const digitalPorCanal = CANAIS.map(c => ({ label: c.l, value: digitaisFiltradas.filter(d => d.canal === c.v).length }))
+  const digitalAtendidos = new Set(digitaisFiltradas.filter(d => ['avaliado','tratamento','finalizado'].includes(d.status)).map(d => d.paciente_nome.toLowerCase().trim())).size
 
   return (
     <div style={{ minHeight:'100vh', background:'#F1F5F9' }}>
@@ -450,6 +506,17 @@ export default function GestorDashboard() {
               </div>
             </div>
 
+            {/* Origem digital */}
+            <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', padding:'18px 20px', marginBottom:14 }}>
+              <SectionTitle>Origem digital — período</SectionTitle>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10, marginBottom:16 }}>
+                <KpiCard label="Lançamentos digitais" value={digitaisFiltradas.length} color={N} sub={`de ${digitais.length} no total`} />
+                <KpiCard label="Atendidos" value={digitalAtendidos} color={G} />
+                <KpiCard label="Aguardando contato" value={digitaisFiltradas.filter(d => d.status === 'aguardando').length} color='#92400E' />
+              </div>
+              <HBarChart data={digitalPorCanal} />
+            </div>
+
             {/* Top parceiros */}
             <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', padding:'18px 20px' }}>
               <SectionTitle>Top 5 parceiros por indicações</SectionTitle>
@@ -532,6 +599,45 @@ export default function GestorDashboard() {
         )}
 
         {/* ═══════════════ TAB: PARCEIROS ═══════════════ */}
+        {/* ═══════════════ TAB: ORIGEM DIGITAL ═══════════════ */}
+        {tab === 'digital' && (
+          <div>
+            <div style={{ display:'flex', justifyContent:'flex-end', marginBottom:14 }}>
+              <button onClick={abrirNovoDigital} style={{ padding:'8px 16px', borderRadius:8, border:'none', background:G, color:'#fff', fontSize:13, fontWeight:600, cursor:'pointer' }}>+ Novo lançamento</button>
+            </div>
+            <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', overflow:'hidden' }}>
+              <div style={{ display:'grid', gridTemplateColumns:'1.6fr 1.2fr 1fr 1.6fr', gap:8, padding:'10px 16px', background:'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
+                {['Paciente','Canal','Data','Status'].map(h => (
+                  <div key={h} style={{ fontSize:11, fontWeight:600, color:'#94A3B8', textTransform:'uppercase', letterSpacing:'.05em' }}>{h}</div>
+                ))}
+              </div>
+              {digitais.length === 0 && (
+                <div style={{ padding:'40px 20px', textAlign:'center', color:'#94A3B8', fontSize:14 }}>Nenhum lançamento de origem digital ainda.</div>
+              )}
+              {digitais.map((d, i) => {
+                const canal = CANAIS.find(c => c.v === d.canal)?.l ?? (d.canal || '—')
+                return (
+                  <div key={d.id} style={{ display:'grid', gridTemplateColumns:'1.6fr 1.2fr 1fr 1.6fr', gap:8, padding:'12px 16px', borderBottom: i < digitais.length-1 ? '1px solid #F1F5F9' : 'none', alignItems:'center' }}>
+                    <div>
+                      <div style={{ fontSize:13, fontWeight:600, color:N }}>{d.paciente_nome}</div>
+                      {d.paciente_telefone && <div style={{ fontSize:11, color:'#94A3B8' }}>{d.paciente_telefone}</div>}
+                      {d.observacoes && <div style={{ fontSize:11, color:'#94A3B8', fontStyle:'italic' }}>{d.observacoes.substring(0,40)}{d.observacoes.length>40?'...':''}</div>}
+                    </div>
+                    <div style={{ fontSize:13, color:N }}>{canal}</div>
+                    <div style={{ fontSize:12, color:'#64748B' }}>{new Date(d.data_indicacao).toLocaleDateString('pt-BR')}</div>
+                    <div>
+                      <select value={d.status} onChange={e => updateStatusDigital(d.id, e.target.value)}
+                        style={{ padding:'4px 8px', borderRadius:8, border:`1.5px solid ${(STATUS_CFG[d.status]||STATUS_CFG.aguardando).color}40`, background:(STATUS_CFG[d.status]||STATUS_CFG.aguardando).bg, color:(STATUS_CFG[d.status]||STATUS_CFG.aguardando).color, fontSize:11, fontWeight:600, cursor:'pointer', outline:'none' }}>
+                        {Object.entries(STATUS_CFG).map(([val, cfg]) => <option key={val} value={val}>{cfg.label}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         {tab === 'parceiros' && (
           <div>
             <div style={{ display:'flex', justifyContent:'flex-end', marginBottom:14 }}>
@@ -701,6 +807,51 @@ export default function GestorDashboard() {
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={() => setModalInd(false)} style={{ flex:1, padding:10, borderRadius:10, border:'1.5px solid #CBD5E1', background:'#fff', color:'#475569', fontSize:13, cursor:'pointer' }}>Cancelar</button>
               <button onClick={salvarNovaIndicacao} disabled={savingInd} style={{ flex:2, padding:10, borderRadius:10, border:'none', background: savingInd ? '#CBD5E1' : G, color:'#fff', fontSize:13, fontWeight:600, cursor: savingInd ? 'not-allowed' : 'pointer' }}>{savingInd ? 'Salvando...' : 'Criar indicação'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL LANÇAMENTO DIGITAL */}
+      {modalDig && (
+        <div onClick={() => setModalDig(false)} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.55)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:20 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background:'#fff', borderRadius:16, padding:24, maxWidth:480, width:'100%', maxHeight:'90vh', overflowY:'auto' }}>
+            <h3 style={{ fontSize:16, fontWeight:700, color:N, marginBottom:4 }}>+ Lançamento de origem digital</h3>
+            <p style={{ fontSize:12, color:'#64748B', marginBottom:16 }}>Paciente que chegou pelo Google, site ou redes sociais.</p>
+            <div style={{ marginBottom:12 }}>
+              <label style={labelStyle}>Nome do paciente *</label>
+              <input value={formDig.paciente_nome} onChange={e => setFormDig(v => ({ ...v, paciente_nome: e.target.value }))} placeholder="Nome completo" style={fieldStyle} />
+            </div>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:12 }}>
+              <div>
+                <label style={labelStyle}>Telefone</label>
+                <input value={formDig.paciente_telefone} onChange={e => setFormDig(v => ({ ...v, paciente_telefone: e.target.value }))} placeholder="(00) 00000-0000" style={fieldStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Canal de origem *</label>
+                <select value={formDig.canal} onChange={e => setFormDig(v => ({ ...v, canal: e.target.value }))} style={fieldStyle}>
+                  {CANAIS.map(c => <option key={c.v} value={c.v}>{c.l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Data</label>
+                <input type="date" value={formDig.data_indicacao} onChange={e => setFormDig(v => ({ ...v, data_indicacao: e.target.value }))} style={fieldStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Status</label>
+                <select value={formDig.status} onChange={e => setFormDig(v => ({ ...v, status: e.target.value }))} style={fieldStyle}>
+                  {Object.entries(STATUS_CFG).map(([val, cfg]) => <option key={val} value={val}>{cfg.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <div style={{ marginBottom:16 }}>
+              <label style={labelStyle}>Observações</label>
+              <textarea value={formDig.observacoes} onChange={e => setFormDig(v => ({ ...v, observacoes: e.target.value }))} placeholder="Como chegou, necessidade, etc." rows={3} style={{ ...fieldStyle, resize:'vertical' }} />
+            </div>
+            {erroDig && <p style={{ color:'#EF4444', fontSize:13, marginBottom:10 }}>{erroDig}</p>}
+            <div style={{ display:'flex', gap:10 }}>
+              <button onClick={() => setModalDig(false)} style={{ flex:1, padding:10, borderRadius:10, border:'1.5px solid #CBD5E1', background:'#fff', color:'#475569', fontSize:13, cursor:'pointer' }}>Cancelar</button>
+              <button onClick={salvarDigital} disabled={savingDig} style={{ flex:2, padding:10, borderRadius:10, border:'none', background: savingDig ? '#CBD5E1' : G, color:'#fff', fontSize:13, fontWeight:600, cursor: savingDig ? 'not-allowed' : 'pointer' }}>{savingDig ? 'Salvando...' : 'Salvar lançamento'}</button>
             </div>
           </div>
         </div>
