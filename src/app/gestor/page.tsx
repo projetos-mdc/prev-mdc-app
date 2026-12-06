@@ -359,9 +359,9 @@ export default function GestorDashboard() {
     loadData(gestor)
   }
 
-  async function toggleRepasseInd(ind: Indicacao) {
-    // Sim = repasse de R$ 150 (valor padrão); Não = sem repasse
-    const novo = ind.valor_repasse ? null : 150
+  async function setRepasseInd(ind: Indicacao, escolha: string) {
+    // '' = em branco (null); 'sim' = R$ 150 (valor padrão); 'nao' = 0
+    const novo = escolha === 'sim' ? 150 : escolha === 'nao' ? 0 : null
     const { error } = await supabase.from('indicacoes').update({ valor_repasse: novo }).eq('id', ind.id)
     if (error) { window.alert('Erro ao atualizar repasse: ' + error.message); return }
     setIndicacoes(prev => prev.map(i => i.id === ind.id ? { ...i, valor_repasse: novo } : i))
@@ -624,10 +624,12 @@ export default function GestorDashboard() {
                     </select>
                   </div>
                   <div>
-                    <button onClick={() => toggleRepasseInd(ind)} title="Clique para alterar"
-                      style={{ padding:'4px 12px', borderRadius:20, border:'none', fontSize:11, fontWeight:600, cursor:'pointer', background: ind.valor_repasse ? '#DCFCE7' : '#F1F5F9', color: ind.valor_repasse ? G : '#64748B' }}>
-                      {ind.valor_repasse ? 'Sim' : 'Não'}
-                    </button>
+                    <select value={ind.valor_repasse == null ? '' : ind.valor_repasse > 0 ? 'sim' : 'nao'} onChange={e => setRepasseInd(ind, e.target.value)}
+                      style={{ padding:'4px 8px', borderRadius:8, border:'1.5px solid #CBD5E1', background:'#fff', color:N, fontSize:11, fontWeight:600, cursor:'pointer', outline:'none' }}>
+                      <option value="">—</option>
+                      <option value="sim">Sim</option>
+                      <option value="nao">Não</option>
+                    </select>
                   </div>
                   <div>
                     <button onClick={() => { setPdfModal({id:ind.id, url:ind.pdf_url||''}); setPdfInput(ind.pdf_url||'') }}

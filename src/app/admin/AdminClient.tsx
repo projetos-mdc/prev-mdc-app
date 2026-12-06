@@ -775,7 +775,7 @@ export default function AdminClient() {
                             <span style={{background:sc+'18',color:sc,borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{sl}</span>
                           </td>
                           <td style={{padding:'11px 14px'}}>
-                            <span style={{background:ind.valor_repasse?G+'18':'#F1F5F9',color:ind.valor_repasse?G:'#64748B',borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{ind.valor_repasse?'Sim':'Não'}</span>
+                            <span style={{background:ind.valor_repasse==null?'transparent':ind.valor_repasse>0?G+'18':'#F1F5F9',color:ind.valor_repasse==null?'#CBD5E1':ind.valor_repasse>0?G:'#64748B',borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{ind.valor_repasse==null?'—':ind.valor_repasse>0?'Sim':'Não'}</span>
                           </td>
                           <td style={{padding:'11px 14px'}}>
                             <div style={{display:'flex',gap:6}}>
