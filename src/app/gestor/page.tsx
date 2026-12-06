@@ -259,9 +259,16 @@ export default function GestorDashboard() {
     return Object.entries(map).sort((a,b)=>b[1]-a[1]).map(([label, value]) => ({ label, value }))
   })()
 
-  const statusData = Object.entries(STATUS_CFG).map(([key, cfg]) => ({
-    name: cfg.label, value: indsFiltradas.filter(i => i.status===key).length, color: cfg.color,
-  })).filter(d => d.value > 0)
+  const digitaisNoPeriodo = digitais.filter(d => {
+    const dt = (d.data_indicacao ?? '').split('T')[0]
+    return dt >= dataIni && dt <= dataFim
+  }).length
+  const statusData = [
+    ...Object.entries(STATUS_CFG).map(([key, cfg]) => ({
+      name: cfg.label, value: indsFiltradas.filter(i => i.status===key).length, color: cfg.color,
+    })),
+    { name: 'Origem digital', value: digitaisNoPeriodo, color: '#0EA5E9' },
+  ].filter(d => d.value > 0)
 
   const topParceiros = (() => {
     const map: Record<string, {nome:string; esp:string; total:number}> = {}

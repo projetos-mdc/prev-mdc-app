@@ -287,6 +287,7 @@ export default function AdminClient() {
     {name:'Pendente',   value:indsFiltDash.filter(i=>i.status==='pendente').length},
     {name:'Cancelado',  value:indsFiltDash.filter(i=>i.status==='cancelado').length},
     {name:'Aguardando', value:indsFiltDash.filter(i=>i.status?.startsWith('aguard')).length},
+    {name:'Origem digital', value:digitaisFiltDash.length},
   ].filter(x=>x.value>0)
 
   const gestAtivos   = gestores.filter(g=>g.status!=='inativo').length
