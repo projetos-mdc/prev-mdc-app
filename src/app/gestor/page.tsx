@@ -170,6 +170,16 @@ export default function GestorDashboard() {
   const [qrModal, setQrModal] = useState<Parceiro|null>(null)
   const [copied, setCopied] = useState<string|null>(null)
 
+  // Novo parceiro / nova indicação (criados sempre na unidade do gestor)
+  const [modalParc, setModalParc] = useState(false)
+  const [formParc, setFormParc] = useState({ nome:'', email:'', senha:'', whatsapp:'', especialidade:'' })
+  const [savingParc, setSavingParc] = useState(false)
+  const [erroParc, setErroParc] = useState('')
+  const [modalInd, setModalInd] = useState(false)
+  const [formInd, setFormInd] = useState({ paciente_nome:'', paciente_telefone:'', responsavel:'', modelo:'consultoria', status:'aguardando', data_indicacao:'', parceiro_id:'', observacoes:'' })
+  const [savingInd, setSavingInd] = useState(false)
+  const [erroInd, setErroInd] = useState('')
+
   function copyLink(text: string, key: string) {
     navigator.clipboard.writeText(text)
     setCopied(key); setTimeout(() => setCopied(null), 2000)
@@ -270,6 +280,61 @@ export default function GestorDashboard() {
     await supabase.from('indicacoes').update({ pdf_url: pdfInput.trim()||null }).eq('id', pdfModal.id)
     setIndicacoes(prev => prev.map(i => i.id===pdfModal.id ? {...i, pdf_url:pdfInput.trim()||null} : i))
     setPdfSaving(false); setPdfModal(null)
+  }
+
+  const ESPECIALIDADES_GESTOR = ['Médico','Enfermeiro','Fisioterapeuta','Nutricionista','Psicólogo','Terapeuta Ocupacional','Fonoaudiólogo','Dentista','Técnico de Enfermagem','Outro Profissional de Saúde']
+  const fieldStyle: React.CSSProperties = { width:'100%', padding:'10px 13px', borderRadius:10, border:'1.5px solid #CBD5E1', fontSize:14, color:N, outline:'none', boxSizing:'border-box', background:'#F8FAFC' }
+  const labelStyle: React.CSSProperties = { display:'block', fontSize:12, fontWeight:600, color:'#475569', marginBottom:5 }
+
+  function abrirNovoParceiro() { setFormParc({ nome:'', email:'', senha:'', whatsapp:'', especialidade:'' }); setErroParc(''); setModalParc(true) }
+  async function salvarNovoParceiro() {
+    if (!gestor) return
+    setErroParc('')
+    if (!gestor.unidade_id) { setErroParc('Este gestor não tem unidade vinculada.'); return }
+    if (!formParc.nome.trim() || !formParc.especialidade) { setErroParc('Nome e especialidade são obrigatórios.'); return }
+    const emailVal = formParc.email.trim().toLowerCase() || null
+    const senhaVal = formParc.senha.trim() || null
+    if (emailVal && !senhaVal) { setErroParc('Se informar e-mail, informe também a senha.'); return }
+    setSavingParc(true)
+    const { error } = await supabase.from('parceiros').insert({
+      nome: formParc.nome.trim(),
+      email: emailVal,
+      senha: senhaVal,
+      whatsapp: formParc.whatsapp.trim() || null,
+      especialidade: formParc.especialidade,
+      tipo: 'profissional',
+      segmento: 's1',
+      status: 'ativo',
+      unidade_id: gestor.unidade_id,
+    })
+    setSavingParc(false)
+    if (error) { setErroParc(error.code === '23505' ? 'Este e-mail já está cadastrado.' : 'Erro: ' + error.message); return }
+    setModalParc(false)
+    loadData(gestor)
+  }
+
+  function abrirNovaIndicacao() { setFormInd({ paciente_nome:'', paciente_telefone:'', responsavel:'', modelo:'consultoria', status:'aguardando', data_indicacao: new Date().toISOString().split('T')[0], parceiro_id:'', observacoes:'' }); setErroInd(''); setModalInd(true) }
+  async function salvarNovaIndicacao() {
+    if (!gestor) return
+    setErroInd('')
+    if (!gestor.unidade_id) { setErroInd('Este gestor não tem unidade vinculada.'); return }
+    if (!formInd.paciente_nome.trim()) { setErroInd('Nome do paciente é obrigatório.'); return }
+    setSavingInd(true)
+    const { error } = await supabase.from('indicacoes').insert({
+      paciente_nome: formInd.paciente_nome.trim(),
+      paciente_telefone: formInd.paciente_telefone.trim() || null,
+      responsavel: formInd.responsavel.trim() || null,
+      observacoes: formInd.observacoes.trim() || null,
+      modelo: formInd.modelo,
+      status: formInd.status,
+      data_indicacao: formInd.data_indicacao || new Date().toISOString(),
+      parceiro_id: formInd.parceiro_id || null,
+      unidade_id: gestor.unidade_id,
+    })
+    setSavingInd(false)
+    if (error) { setErroInd('Erro: ' + error.message); return }
+    setModalInd(false)
+    loadData(gestor)
   }
 
   function sair() { localStorage.removeItem('gestor_session'); router.push('/login') }
@@ -416,6 +481,10 @@ export default function GestorDashboard() {
         {/* ═══════════════ TAB: INDICAÇÕES ═══════════════ */}
         {tab === 'indicacoes' && (
           <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', overflow:'hidden' }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'12px 16px', borderBottom:'1px solid #E2E8F0' }}>
+              <span style={{ fontSize:13, fontWeight:600, color:N }}>Indicações da unidade</span>
+              <button onClick={abrirNovaIndicacao} style={{ padding:'7px 14px', borderRadius:8, border:'none', background:G, color:'#fff', fontSize:12, fontWeight:600, cursor:'pointer' }}>+ Nova indicação</button>
+            </div>
             <div style={{ display:'grid', gridTemplateColumns:'1.5fr 1.2fr 1fr 1.6fr 100px 90px', gap:8, padding:'10px 16px', background:'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
               {['Paciente','Parceiro','Data','Status','Repasse','PDF'].map(h => (
                 <div key={h} style={{ fontSize:11, fontWeight:600, color:'#94A3B8', textTransform:'uppercase', letterSpacing:'.05em' }}>{h}</div>
@@ -465,6 +534,9 @@ export default function GestorDashboard() {
         {/* ═══════════════ TAB: PARCEIROS ═══════════════ */}
         {tab === 'parceiros' && (
           <div>
+            <div style={{ display:'flex', justifyContent:'flex-end', marginBottom:14 }}>
+              <button onClick={abrirNovoParceiro} style={{ padding:'8px 16px', borderRadius:8, border:'none', background:G, color:'#fff', fontSize:13, fontWeight:600, cursor:'pointer' }}>+ Novo parceiro</button>
+            </div>
             {/* Pendentes em destaque */}
             {pendentes.length > 0 && (
               <div style={{ background:'#FFFBEB', border:'1.5px solid #FDE68A', borderRadius:12, padding:'14px 16px', marginBottom:14 }}>
@@ -545,6 +617,94 @@ export default function GestorDashboard() {
           </div>
         )}
       </main>
+
+      {/* MODAL NOVO PARCEIRO */}
+      {modalParc && (
+        <div onClick={() => setModalParc(false)} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.55)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:20 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background:'#fff', borderRadius:16, padding:24, maxWidth:460, width:'100%', maxHeight:'90vh', overflowY:'auto' }}>
+            <h3 style={{ fontSize:16, fontWeight:700, color:N, marginBottom:16 }}>+ Novo parceiro</h3>
+            {([
+              { l:'Nome *', k:'nome', p:'Nome completo' },
+              { l:'E-mail (opcional)', k:'email', p:'email@exemplo.com' },
+              { l:'Senha (opcional)', k:'senha', p:'Obrigatória se informar e-mail' },
+              { l:'WhatsApp', k:'whatsapp', p:'(00) 00000-0000' },
+            ]).map(f => (
+              <div key={f.k} style={{ marginBottom:12 }}>
+                <label style={labelStyle}>{f.l}</label>
+                <input value={(formParc as any)[f.k]} onChange={e => setFormParc(v => ({ ...v, [f.k]: e.target.value }))} placeholder={f.p} style={fieldStyle} />
+              </div>
+            ))}
+            <div style={{ marginBottom:16 }}>
+              <label style={labelStyle}>Especialidade *</label>
+              <select value={formParc.especialidade} onChange={e => setFormParc(v => ({ ...v, especialidade: e.target.value }))} style={fieldStyle}>
+                <option value="">Selecionar</option>
+                {ESPECIALIDADES_GESTOR.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            {erroParc && <p style={{ color:'#EF4444', fontSize:13, marginBottom:10 }}>{erroParc}</p>}
+            <div style={{ display:'flex', gap:10 }}>
+              <button onClick={() => setModalParc(false)} style={{ flex:1, padding:10, borderRadius:10, border:'1.5px solid #CBD5E1', background:'#fff', color:'#475569', fontSize:13, cursor:'pointer' }}>Cancelar</button>
+              <button onClick={salvarNovoParceiro} disabled={savingParc} style={{ flex:2, padding:10, borderRadius:10, border:'none', background: savingParc ? '#CBD5E1' : G, color:'#fff', fontSize:13, fontWeight:600, cursor: savingParc ? 'not-allowed' : 'pointer' }}>{savingParc ? 'Salvando...' : 'Criar parceiro'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL NOVA INDICAÇÃO */}
+      {modalInd && (
+        <div onClick={() => setModalInd(false)} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.55)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:20 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background:'#fff', borderRadius:16, padding:24, maxWidth:500, width:'100%', maxHeight:'90vh', overflowY:'auto' }}>
+            <h3 style={{ fontSize:16, fontWeight:700, color:N, marginBottom:16 }}>+ Nova indicação</h3>
+            <div style={{ marginBottom:12 }}>
+              <label style={labelStyle}>Nome do paciente *</label>
+              <input value={formInd.paciente_nome} onChange={e => setFormInd(v => ({ ...v, paciente_nome: e.target.value }))} placeholder="Nome completo" style={fieldStyle} />
+            </div>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:12 }}>
+              <div>
+                <label style={labelStyle}>Telefone</label>
+                <input value={formInd.paciente_telefone} onChange={e => setFormInd(v => ({ ...v, paciente_telefone: e.target.value }))} placeholder="(00) 00000-0000" style={fieldStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Responsável</label>
+                <input value={formInd.responsavel} onChange={e => setFormInd(v => ({ ...v, responsavel: e.target.value }))} placeholder="Nome do responsável" style={fieldStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Benefício</label>
+                <select value={formInd.modelo} onChange={e => setFormInd(v => ({ ...v, modelo: e.target.value }))} style={fieldStyle}>
+                  <option value="consultoria">🏠 Consultoria em Domicílio</option>
+                  <option value="avaliacao">🤝 Avaliação em Parceria</option>
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Status</label>
+                <select value={formInd.status} onChange={e => setFormInd(v => ({ ...v, status: e.target.value }))} style={fieldStyle}>
+                  {Object.entries(STATUS_CFG).map(([val, cfg]) => <option key={val} value={val}>{cfg.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={labelStyle}>Data da indicação</label>
+                <input type="date" value={formInd.data_indicacao} onChange={e => setFormInd(v => ({ ...v, data_indicacao: e.target.value }))} style={fieldStyle} />
+              </div>
+              <div>
+                <label style={labelStyle}>Parceiro</label>
+                <select value={formInd.parceiro_id} onChange={e => setFormInd(v => ({ ...v, parceiro_id: e.target.value }))} style={fieldStyle}>
+                  <option value="">Sem parceiro</option>
+                  {parceiros.filter(p => p.status === 'ativo').map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              </div>
+            </div>
+            <div style={{ marginBottom:16 }}>
+              <label style={labelStyle}>Observações</label>
+              <textarea value={formInd.observacoes} onChange={e => setFormInd(v => ({ ...v, observacoes: e.target.value }))} placeholder="Contexto clínico, necessidades especiais..." rows={3} style={{ ...fieldStyle, resize:'vertical' }} />
+            </div>
+            {erroInd && <p style={{ color:'#EF4444', fontSize:13, marginBottom:10 }}>{erroInd}</p>}
+            <div style={{ display:'flex', gap:10 }}>
+              <button onClick={() => setModalInd(false)} style={{ flex:1, padding:10, borderRadius:10, border:'1.5px solid #CBD5E1', background:'#fff', color:'#475569', fontSize:13, cursor:'pointer' }}>Cancelar</button>
+              <button onClick={salvarNovaIndicacao} disabled={savingInd} style={{ flex:2, padding:10, borderRadius:10, border:'none', background: savingInd ? '#CBD5E1' : G, color:'#fff', fontSize:13, fontWeight:600, cursor: savingInd ? 'not-allowed' : 'pointer' }}>{savingInd ? 'Salvando...' : 'Criar indicação'}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL QR CODE */}
       {qrModal && (
