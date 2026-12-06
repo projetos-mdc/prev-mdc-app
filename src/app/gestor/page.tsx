@@ -359,6 +359,14 @@ export default function GestorDashboard() {
     loadData(gestor)
   }
 
+  async function excluirPaciente(id: string, nome: string) {
+    if (!gestor) return
+    if (!window.confirm(`Excluir o paciente "${nome}"? Esta ação não pode ser desfeita.`)) return
+    const { error } = await supabase.from('indicacoes').delete().eq('id', id)
+    if (error) { window.alert('Erro ao excluir: ' + error.message); return }
+    loadData(gestor)
+  }
+
   function abrirNovoDigital() { setFormDig({ paciente_nome:'', paciente_telefone:'', canal:'google', status:'aguardando', data_indicacao: new Date().toISOString().split('T')[0], observacoes:'' }); setErroDig(''); setModalDig(true) }
   async function salvarDigital() {
     if (!gestor) return
@@ -607,6 +615,8 @@ export default function GestorDashboard() {
                       style={{ border:`1px solid ${ind.pdf_url ? G : '#CBD5E1'}`, background: ind.pdf_url ? '#E4F5F3' : '#fff', color: ind.pdf_url ? G : '#94A3B8', padding:'4px 10px', borderRadius:7, fontSize:11, cursor:'pointer', fontWeight:600 }}>
                       {ind.pdf_url ? '📄 Ver' : '+ PDF'}
                     </button>
+                    <button onClick={() => excluirPaciente(ind.id, ind.paciente_nome)} title="Excluir paciente"
+                      style={{ marginTop:6, border:'1px solid #FCA5A5', background:'#FEF2F2', color:'#DC2626', padding:'4px 10px', borderRadius:7, fontSize:11, cursor:'pointer' }}>🗑 Excluir</button>
                   </div>
                 </div>
               )
@@ -638,6 +648,8 @@ export default function GestorDashboard() {
                       <div style={{ fontSize:13, fontWeight:600, color:N }}>{d.paciente_nome}</div>
                       {d.paciente_telefone && <div style={{ fontSize:11, color:'#94A3B8' }}>{d.paciente_telefone}</div>}
                       {d.observacoes && <div style={{ fontSize:11, color:'#94A3B8', fontStyle:'italic' }}>{d.observacoes.substring(0,40)}{d.observacoes.length>40?'...':''}</div>}
+                      <button onClick={() => excluirPaciente(d.id, d.paciente_nome)} title="Excluir paciente"
+                        style={{ marginTop:6, border:'1px solid #FCA5A5', background:'#FEF2F2', color:'#DC2626', padding:'4px 10px', borderRadius:7, fontSize:11, cursor:'pointer' }}>🗑 Excluir</button>
                     </div>
                     <div style={{ fontSize:13, color:N }}>{canal}</div>
                     <div style={{ fontSize:12, color:'#64748B' }}>{new Date(d.data_indicacao).toLocaleDateString('pt-BR')}</div>
