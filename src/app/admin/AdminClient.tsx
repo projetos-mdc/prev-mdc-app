@@ -13,8 +13,12 @@ const STATUS_COLOR: Record<string,string> = { aguardando:WARN, agendado:TEAL, av
 
 type Gestor    = { id:string; nome:string; email:string; senha:string; status:string; created_at:string; unidade_id?:string; unidades?:{nome:string} }
 type Parceiro  = { id:string; nome:string; email?:string|null; especialidade:string; status:string; data_cadastro:string; unidade_id?:string; whatsapp?:string; senha?:string|null }
-type Indicacao = { id:string; paciente_nome:string; paciente_telefone?:string; observacoes?:string; responsavel?:string; status:string; modelo:string; data_indicacao:string; data_avaliacao?:string; parceiro_id?:string; unidade_id?:string }
+type Indicacao = { id:string; paciente_nome:string; paciente_telefone?:string; observacoes?:string; responsavel?:string; status:string; modelo:string; data_indicacao:string; data_avaliacao?:string; parceiro_id?:string; unidade_id?:string; origem?:string; canal?:string|null }
 type Unidade   = { id:string; nome:string }
+const CANAIS: {v:string; l:string}[] = [
+  { v:'buscador',      l:'🔎 Buscador (site)' },
+  { v:'redes_sociais', l:'📱 Redes sociais' },
+]
 
 // ─── CHART COMPONENTS (pure CSS/SVG, no dependencies) ────────────────────────
 function VBarChart({ data, color=G }:{ data:{name:string;value:number}[]; color?:string }) {
@@ -215,12 +219,38 @@ export default function AdminClient() {
   const gestorUid = (g:Gestor) => g.unidade_id ?? null
 
   const indsFiltDash = indicacoes.filter(i => {
+    if (i.origem==='digital') return false // origem digital tem bloco próprio no dashboard
     const d=(i.data_indicacao??'').split('T')[0]
     if (d<filtroDataIni||d>filtroDataFim) return false
     if (filtroGestor==='todos') return true
     const g=gestores.find(x=>x.id===filtroGestor)
     return g ? i.unidade_id===gestorUid(g) : true
   })
+
+  // Origem digital (Google, site, redes sociais) filtrada pelo período e gestor do dashboard
+  const digitaisFiltDash = indicacoes.filter(i => {
+    if (i.origem!=='digital') return false
+    const d=(i.data_indicacao??'').split('T')[0]
+    if (d<filtroDataIni||d>filtroDataFim) return false
+    if (filtroGestor==='todos') return true
+    const g=gestores.find(x=>x.id===filtroGestor)
+    return g ? i.unidade_id===gestorUid(g) : true
+  })
+  const digitalPorCanal  = CANAIS.map(c=>({name:c.l, value:digitaisFiltDash.filter(d=>d.canal===c.v).length}))
+  const digitalPorStatus = Object.entries(STATUS_LABEL).map(([k,l])=>({name:l, value:digitaisFiltDash.filter(d=>d.status===k).length})).filter(d=>d.value>0)
+  const digitalAtendidos = new Set(digitaisFiltDash.filter(i=>['avaliado','tratamento','finalizado'].includes(i.status)).map(i=>i.paciente_nome.toLowerCase().trim())).size
+
+  // Top 5 parceiros por indicações (somente indicações de parceiros, no período e gestor do dashboard)
+  const top5Parceiros = (() => {
+    const m:Record<string,{nome:string;esp:string;total:number}>={}
+    indsFiltDash.forEach(i=>{
+      const p=parceiros.find(x=>x.id===i.parceiro_id)
+      if(!p) return
+      if(!m[p.id]) m[p.id]={nome:p.nome, esp:p.especialidade, total:0}
+      m[p.id].total++
+    })
+    return Object.values(m).sort((a,b)=>b.total-a.total).slice(0,5)
+  })()
 
   // Indicações filtradas para aba Pacientes
   const indsFiltPac = indicacoes.filter(i => {
@@ -541,6 +571,22 @@ export default function AdminClient() {
                 <KpiCard label="Total de Parceiros"   value={parceiros.length}         sub={`${parceiros.filter(p=>p.status==='ativo').length} ativos`}   color={TEAL} icon="🤝"/>
                 <KpiCard label="Indicações (período)" value={indsFiltDash.length}      sub={`de ${indicacoes.length} no total`} color={G} icon="📋"/>
                 <KpiCard label="Atendidos"             value={new Set(indsFiltDash.filter(i=>['avaliado','tratamento','finalizado'].includes(i.status)).map(i=>i.paciente_nome.toLowerCase().trim())).size} sub={`${Math.round(indsFiltDash.length>0?new Set(indsFiltDash.filter(i=>['avaliado','tratamento','finalizado'].includes(i.status)).map(i=>i.paciente_nome.toLowerCase().trim())).size/indsFiltDash.length*100:0)}% conversão`} color={CYAN} icon="✅"/>
+              </div>
+              <div style={{background:'#fff',borderRadius:14,padding:20,border:'1px solid #E2E8F0',marginBottom:20}}>
+                <h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Top 5 parceiros por indicações</h3>
+                {top5Parceiros.length===0?<div style={{textAlign:'center',color:'#94A3B8',padding:'20px 0',fontSize:13}}>Nenhuma indicação de parceiro no período</div>:<HBarChart data={top5Parceiros.map(p=>({name:`${p.nome} (${p.esp})`,value:p.total}))} color={G}/>}
+              </div>
+              <div style={{background:'#fff',borderRadius:14,padding:20,border:'1px solid #E2E8F0',marginBottom:20}}>
+                <h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Origem digital — período</h3>
+                <div style={{display:'flex',gap:16,flexWrap:'wrap',marginBottom:16}}>
+                  <KpiCard label="Lançamentos digitais" value={digitaisFiltDash.length} sub="no período" color={N} icon="🌐"/>
+                  <KpiCard label="Atendidos" value={digitalAtendidos} sub="pacientes únicos" color={G} icon="✅"/>
+                  <KpiCard label="Aguardando contato" value={digitaisFiltDash.filter(i=>i.status==='aguardando').length} sub="pendentes" color={WARN} icon="⏳"/>
+                </div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20}}>
+                  <div><div style={{fontSize:12,fontWeight:600,color:'#64748B',marginBottom:10}}>Por canal</div><HBarChart data={digitalPorCanal} color={TEAL}/></div>
+                  <div><div style={{fontSize:12,fontWeight:600,color:'#64748B',marginBottom:10}}>Status — origem digital</div><DonutChart data={digitalPorStatus}/></div>
+                </div>
               </div>
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20,marginBottom:20}}>
                 <div style={{background:'#fff',borderRadius:14,padding:20,border:'1px solid #E2E8F0'}}><h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Indicações por Mês</h3>{indsPorMes.length===0?<div style={{textAlign:'center',color:'#94A3B8',padding:'40px 0',fontSize:13}}>Sem dados</div>:<VBarChart data={indsPorMes.map(d=>({name:d.mes,value:d.total}))} color={G}/>}</div>

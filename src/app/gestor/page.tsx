@@ -506,26 +506,6 @@ export default function GestorDashboard() {
               </div>
             </div>
 
-            {/* Origem digital */}
-            <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', padding:'18px 20px', marginBottom:14 }}>
-              <SectionTitle>Origem digital — período</SectionTitle>
-              <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10, marginBottom:16 }}>
-                <KpiCard label="Lançamentos digitais" value={digitaisFiltradas.length} color={N} sub={`de ${digitais.length} no total`} />
-                <KpiCard label="Atendidos" value={digitalAtendidos} color={G} />
-                <KpiCard label="Aguardando contato" value={digitaisFiltradas.filter(d => d.status === 'aguardando').length} color='#92400E' />
-              </div>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20 }}>
-                <div>
-                  <div style={{ fontSize:12, fontWeight:600, color:'#64748B', marginBottom:10 }}>Por canal</div>
-                  <HBarChart data={digitalPorCanal} />
-                </div>
-                <div>
-                  <div style={{ fontSize:12, fontWeight:600, color:'#64748B', marginBottom:10 }}>Status — origem digital</div>
-                  <DonutChart data={digitalPorStatus} />
-                </div>
-              </div>
-            </div>
-
             {/* Top parceiros */}
             <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', padding:'18px 20px' }}>
               <SectionTitle>Top 5 parceiros por indicações</SectionTitle>
@@ -550,6 +530,26 @@ export default function GestorDashboard() {
                   </div>
                 )
               })}
+            </div>
+
+            {/* Origem digital */}
+            <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', padding:'18px 20px', marginTop:14 }}>
+              <SectionTitle>Origem digital — período</SectionTitle>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:10, marginBottom:16 }}>
+                <KpiCard label="Lançamentos digitais" value={digitaisFiltradas.length} color={N} sub={`de ${digitais.length} no total`} />
+                <KpiCard label="Atendidos" value={digitalAtendidos} color={G} />
+                <KpiCard label="Aguardando contato" value={digitaisFiltradas.filter(d => d.status === 'aguardando').length} color='#92400E' />
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20 }}>
+                <div>
+                  <div style={{ fontSize:12, fontWeight:600, color:'#64748B', marginBottom:10 }}>Por canal</div>
+                  <HBarChart data={digitalPorCanal} />
+                </div>
+                <div>
+                  <div style={{ fontSize:12, fontWeight:600, color:'#64748B', marginBottom:10 }}>Status — origem digital</div>
+                  <DonutChart data={digitalPorStatus} />
+                </div>
+              </div>
             </div>
           </div>
         )}
