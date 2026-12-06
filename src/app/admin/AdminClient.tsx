@@ -12,8 +12,8 @@ const STATUS_LABEL: Record<string,string> = { aguardando:'Aguardando contato', a
 const STATUS_COLOR: Record<string,string> = { aguardando:WARN, agendado:TEAL, avaliado:G, tratamento:'#065F46', finalizado:'#6366F1', cancelado:DANGER }
 
 type Gestor    = { id:string; nome:string; email:string; senha:string; status:string; created_at:string; unidade_id?:string; unidades?:{nome:string} }
-type Parceiro  = { id:string; nome:string; email?:string|null; especialidade:string; status:string; data_cadastro:string; unidade_id?:string; whatsapp?:string; senha?:string|null; repasse?:boolean }
-type Indicacao = { id:string; paciente_nome:string; paciente_telefone?:string; observacoes?:string; responsavel?:string; status:string; modelo:string; data_indicacao:string; data_avaliacao?:string; parceiro_id?:string; unidade_id?:string; origem?:string; canal?:string|null }
+type Parceiro  = { id:string; nome:string; email?:string|null; especialidade:string; status:string; data_cadastro:string; unidade_id?:string; whatsapp?:string; senha?:string|null }
+type Indicacao = { id:string; paciente_nome:string; paciente_telefone?:string; observacoes?:string; responsavel?:string; status:string; modelo:string; data_indicacao:string; data_avaliacao?:string; parceiro_id?:string; unidade_id?:string; origem?:string; canal?:string|null; valor_repasse?:number|null }
 type Unidade   = { id:string; nome:string }
 const CANAIS: {v:string; l:string}[] = [
   { v:'buscador',      l:'🔎 Buscador (site)' },
@@ -695,8 +695,8 @@ export default function AdminClient() {
               </div>
               <div style={{background:'#fff',borderRadius:14,border:'1px solid #E2E8F0',overflow:'hidden'}}>
                 <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
-                  <thead><tr style={{background:'#F8FAFC'}}>{['Nome','E-mail','Especialidade','Unidade','Cadastro','Status','Repasse','Ações'].map(h=><th key={h} style={{padding:'12px 16px',textAlign:'left',color:'#475569',fontWeight:600,borderBottom:'1px solid #E2E8F0'}}>{h}</th>)}</tr></thead>
-                  <tbody>{parceiros.filter(p=>!buscaParceiro||p.nome.toLowerCase().includes(buscaParceiro.toLowerCase())||(p.email??'').toLowerCase().includes(buscaParceiro.toLowerCase())).map((p,idx)=>{const uni=unidades.find(u=>u.id===p.unidade_id);return(<tr key={p.id} style={{background:idx%2===0?'#fff':'#F8FAFC'}}><td style={{padding:'12px 16px',color:N,fontWeight:500}}>{p.nome}</td><td style={{padding:'12px 16px',color:p.email?'#64748B':'#CBD5E1',fontStyle:p.email?'normal':'italic'}}>{p.email??'— sem e-mail'}</td><td style={{padding:'12px 16px',color:'#64748B'}}>{p.especialidade}</td><td style={{padding:'12px 16px',color:TEAL}}>{uni?.nome??'—'}</td><td style={{padding:'12px 16px',color:'#64748B',whiteSpace:'nowrap'}}>{new Date(p.data_cadastro).toLocaleDateString('pt-BR')}</td><td style={{padding:'12px 16px'}}><span style={{background:p.status==='pendente'?WARN+'18':p.status==='rejeitado'?DANGER+'18':G+'18',color:p.status==='pendente'?WARN:p.status==='rejeitado'?DANGER:G,borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{p.status==='pendente'?'⏳':p.status==='rejeitado'?'✕ Rejeitado':'● Ativo'}</span></td><td style={{padding:'12px 16px'}}><span style={{background:p.repasse?G+'18':'#F1F5F9',color:p.repasse?G:'#64748B',borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{p.repasse?'Sim':'Não'}</span></td><td style={{padding:'12px 16px'}}><div style={{display:'flex',gap:6}}><button onClick={()=>abrirEditarParceiro(p)} style={btnOutline(TEAL)}>✏️ Editar</button><button onClick={()=>setConfirmDelete({tipo:'parceiro',id:p.id,nome:p.nome})} style={btnOutline(DANGER)}>🗑</button></div></td></tr>)})}</tbody>
+                  <thead><tr style={{background:'#F8FAFC'}}>{['Nome','E-mail','Especialidade','Unidade','Cadastro','Status','Ações'].map(h=><th key={h} style={{padding:'12px 16px',textAlign:'left',color:'#475569',fontWeight:600,borderBottom:'1px solid #E2E8F0'}}>{h}</th>)}</tr></thead>
+                  <tbody>{parceiros.filter(p=>!buscaParceiro||p.nome.toLowerCase().includes(buscaParceiro.toLowerCase())||(p.email??'').toLowerCase().includes(buscaParceiro.toLowerCase())).map((p,idx)=>{const uni=unidades.find(u=>u.id===p.unidade_id);return(<tr key={p.id} style={{background:idx%2===0?'#fff':'#F8FAFC'}}><td style={{padding:'12px 16px',color:N,fontWeight:500}}>{p.nome}</td><td style={{padding:'12px 16px',color:p.email?'#64748B':'#CBD5E1',fontStyle:p.email?'normal':'italic'}}>{p.email??'— sem e-mail'}</td><td style={{padding:'12px 16px',color:'#64748B'}}>{p.especialidade}</td><td style={{padding:'12px 16px',color:TEAL}}>{uni?.nome??'—'}</td><td style={{padding:'12px 16px',color:'#64748B',whiteSpace:'nowrap'}}>{new Date(p.data_cadastro).toLocaleDateString('pt-BR')}</td><td style={{padding:'12px 16px'}}><span style={{background:p.status==='pendente'?WARN+'18':p.status==='rejeitado'?DANGER+'18':G+'18',color:p.status==='pendente'?WARN:p.status==='rejeitado'?DANGER:G,borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{p.status==='pendente'?'⏳':p.status==='rejeitado'?'✕ Rejeitado':'● Ativo'}</span></td><td style={{padding:'12px 16px'}}><div style={{display:'flex',gap:6}}><button onClick={()=>abrirEditarParceiro(p)} style={btnOutline(TEAL)}>✏️ Editar</button><button onClick={()=>setConfirmDelete({tipo:'parceiro',id:p.id,nome:p.nome})} style={btnOutline(DANGER)}>🗑</button></div></td></tr>)})}</tbody>
                 </table>
               </div>
             </div>
@@ -745,7 +745,7 @@ export default function AdminClient() {
                 <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
                   <thead>
                     <tr style={{background:'#F8FAFC'}}>
-                      {['Paciente','Responsável','Benefício','Parceiro','Gestor/Unidade','Data','Status','Ações'].map(h=>(
+                      {['Paciente','Responsável','Benefício','Parceiro','Gestor/Unidade','Data','Status','Repasse','Ações'].map(h=>(
                         <th key={h} style={{padding:'12px 14px',textAlign:'left',color:'#475569',fontWeight:600,borderBottom:'1px solid #E2E8F0',whiteSpace:'nowrap'}}>{h}</th>
                       ))}
                     </tr>
@@ -773,6 +773,9 @@ export default function AdminClient() {
                           <td style={{padding:'11px 14px',color:'#64748B',whiteSpace:'nowrap',fontSize:12}}>{new Date(ind.data_indicacao).toLocaleDateString('pt-BR')}</td>
                           <td style={{padding:'11px 14px'}}>
                             <span style={{background:sc+'18',color:sc,borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{sl}</span>
+                          </td>
+                          <td style={{padding:'11px 14px'}}>
+                            <span style={{background:ind.valor_repasse?G+'18':'#F1F5F9',color:ind.valor_repasse?G:'#64748B',borderRadius:20,padding:'3px 10px',fontSize:11,fontWeight:600}}>{ind.valor_repasse?'Sim':'Não'}</span>
                           </td>
                           <td style={{padding:'11px 14px'}}>
                             <div style={{display:'flex',gap:6}}>

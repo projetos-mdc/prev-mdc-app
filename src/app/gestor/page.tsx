@@ -44,7 +44,7 @@ type Indicacao = {
 type Parceiro = {
   id:string; nome:string; email?:string|null; whatsapp:string;
   tipo:string; especialidade:string; segmento:string;
-  status:string; data_cadastro:string; repasse?:boolean
+  status:string; data_cadastro:string
 }
 
 /* ── Componentes visuais ── */
@@ -359,11 +359,12 @@ export default function GestorDashboard() {
     loadData(gestor)
   }
 
-  async function toggleRepasse(p: Parceiro) {
-    const novo = !p.repasse
-    const { error } = await supabase.from('parceiros').update({ repasse: novo }).eq('id', p.id)
+  async function toggleRepasseInd(ind: Indicacao) {
+    // Sim = repasse de R$ 150 (valor padrão); Não = sem repasse
+    const novo = ind.valor_repasse ? null : 150
+    const { error } = await supabase.from('indicacoes').update({ valor_repasse: novo }).eq('id', ind.id)
     if (error) { window.alert('Erro ao atualizar repasse: ' + error.message); return }
-    setParceiros(prev => prev.map(x => x.id === p.id ? { ...x, repasse: novo } : x))
+    setIndicacoes(prev => prev.map(i => i.id === ind.id ? { ...i, valor_repasse: novo } : i))
   }
 
   async function excluirParceiro(id: string, nome: string) {
@@ -622,8 +623,11 @@ export default function GestorDashboard() {
                       ))}
                     </select>
                   </div>
-                  <div style={{ fontSize:13, color: ind.valor_repasse ? G : '#CBD5E1', fontWeight: ind.valor_repasse ? 600 : 400 }}>
-                    {ind.valor_repasse ? `R$ ${ind.valor_repasse}` : '—'}
+                  <div>
+                    <button onClick={() => toggleRepasseInd(ind)} title="Clique para alterar"
+                      style={{ padding:'4px 12px', borderRadius:20, border:'none', fontSize:11, fontWeight:600, cursor:'pointer', background: ind.valor_repasse ? '#DCFCE7' : '#F1F5F9', color: ind.valor_repasse ? G : '#64748B' }}>
+                      {ind.valor_repasse ? 'Sim' : 'Não'}
+                    </button>
                   </div>
                   <div>
                     <button onClick={() => { setPdfModal({id:ind.id, url:ind.pdf_url||''}); setPdfInput(ind.pdf_url||'') }}
@@ -716,8 +720,8 @@ export default function GestorDashboard() {
 
             {/* Lista completa */}
             <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', overflow:'hidden' }}>
-              <div style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px 90px 90px', gap:8, padding:'10px 16px', background:'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
-                {['Nome','Especialidade','Contato','Cadastro','Status','QR Code','Repasse','Excluir'].map(h => (
+              <div style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px 90px', gap:8, padding:'10px 16px', background:'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
+                {['Nome','Especialidade','Contato','Cadastro','Status','QR Code','Excluir'].map(h => (
                   <div key={h} style={{ fontSize:11, fontWeight:600, color:'#94A3B8', textTransform:'uppercase', letterSpacing:'.05em' }}>{h}</div>
                 ))}
               </div>
@@ -731,7 +735,7 @@ export default function GestorDashboard() {
                   ? { label:'Pendente',  color:'#D97706', bg:'#FEF3C7' }
                   : { label:'Rejeitado', color:'#DC2626', bg:'#FEF2F2' }
                 return (
-                  <div key={p.id} style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px 90px 90px', gap:8, padding:'12px 16px', borderBottom: i < parceiros.length-1 ? '1px solid #F1F5F9':'none', alignItems:'center', background: p.status==='pendente' ? '#FFFDF5':'#fff' }}>
+                  <div key={p.id} style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px 90px', gap:8, padding:'12px 16px', borderBottom: i < parceiros.length-1 ? '1px solid #F1F5F9':'none', alignItems:'center', background: p.status==='pendente' ? '#FFFDF5':'#fff' }}>
                     <div>
                       <div style={{ fontSize:13, fontWeight:600, color:N }}>{p.nome}</div>
                       {p.email && <div style={{ fontSize:11, color:'#94A3B8' }}>{p.email}</div>}
@@ -758,12 +762,6 @@ export default function GestorDashboard() {
                       ) : (
                         <span style={{ fontSize:11, color:'#CBD5E1' }}>—</span>
                       )}
-                    </div>
-                    <div>
-                      <button onClick={() => toggleRepasse(p)} title="Clique para alterar"
-                        style={{ padding:'4px 12px', borderRadius:20, border:'none', fontSize:11, fontWeight:600, cursor:'pointer', background: p.repasse ? '#DCFCE7' : '#F1F5F9', color: p.repasse ? G : '#64748B' }}>
-                        {p.repasse ? 'Sim' : 'Não'}
-                      </button>
                     </div>
                     <div>
                       <button onClick={() => excluirParceiro(p.id, p.nome)} title="Excluir parceiro"
