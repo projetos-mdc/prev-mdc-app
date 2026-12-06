@@ -13,7 +13,9 @@ const STATUS_CFG: Record<string, {label:string, color:string, bg:string}> = {
   aguardando:  {label:'Aguardando contato', color:'#92400E', bg:'#FEF3C7'},
   agendado:    {label:'Agendado',           color:'#1E40AF', bg:'#EFF6FF'},
   avaliado:    {label:'Avaliação realizada',color:'#166534', bg:'#DCFCE7'},
+  avaliacao_nao_realizada: {label:'Avaliação não realizada', color:'#991B1B', bg:'#FEE2E2'},
   tratamento:  {label:'Em tratamento',      color:'#065F46', bg:'#CCFBF1'},
+  tratamento_nao_aprovado: {label:'Tratamento não aprovado', color:'#9A3412', bg:'#FFEDD5'},
   finalizado:  {label:'Finalizado',         color:'#4C1D95', bg:'#EDE9FE'},
 }
 

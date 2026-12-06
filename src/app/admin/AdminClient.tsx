@@ -7,9 +7,9 @@ const WARN = '#F59E0B', DANGER = '#EF4444'
 const COLORS = [G, TEAL, CYAN, '#6366F1', '#EC4899', '#F97316', '#84CC16']
 const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez']
 const ESPECIALIDADES = ['Médico','Enfermeiro','Fisioterapeuta','Nutricionista','Psicólogo','Terapeuta Ocupacional','Fonoaudiólogo','Dentista','Técnico de Enfermagem','Outro Profissional de Saúde']
-const STATUS_IND = ['aguardando','agendado','avaliado','tratamento','finalizado','cancelado']
-const STATUS_LABEL: Record<string,string> = { aguardando:'Aguardando contato', agendado:'Agendado', avaliado:'Avaliação realizada', tratamento:'Em tratamento', finalizado:'Finalizado', cancelado:'Cancelado' }
-const STATUS_COLOR: Record<string,string> = { aguardando:WARN, agendado:TEAL, avaliado:G, tratamento:'#065F46', finalizado:'#6366F1', cancelado:DANGER }
+const STATUS_IND = ['aguardando','agendado','avaliado','avaliacao_nao_realizada','tratamento','tratamento_nao_aprovado','finalizado','cancelado']
+const STATUS_LABEL: Record<string,string> = { aguardando:'Aguardando contato', agendado:'Agendado', avaliado:'Avaliação realizada', avaliacao_nao_realizada:'Avaliação não realizada', tratamento:'Em tratamento', tratamento_nao_aprovado:'Tratamento não aprovado', finalizado:'Finalizado', cancelado:'Cancelado' }
+const STATUS_COLOR: Record<string,string> = { aguardando:WARN, agendado:TEAL, avaliado:G, avaliacao_nao_realizada:'#991B1B', tratamento:'#065F46', tratamento_nao_aprovado:'#9A3412', finalizado:'#6366F1', cancelado:DANGER }
 
 type Gestor    = { id:string; nome:string; email:string; senha:string; status:string; created_at:string; unidade_id?:string; unidades?:{nome:string} }
 type Parceiro  = { id:string; nome:string; email?:string|null; especialidade:string; status:string; data_cadastro:string; unidade_id?:string; whatsapp?:string; senha?:string|null }
