@@ -44,7 +44,7 @@ type Indicacao = {
 type Parceiro = {
   id:string; nome:string; email?:string|null; whatsapp:string;
   tipo:string; especialidade:string; segmento:string;
-  status:string; data_cadastro:string
+  status:string; data_cadastro:string; repasse?:boolean
 }
 
 /* ── Componentes visuais ── */
@@ -356,6 +356,21 @@ export default function GestorDashboard() {
     setSavingInd(false)
     if (error) { setErroInd('Erro: ' + error.message); return }
     setModalInd(false)
+    loadData(gestor)
+  }
+
+  async function toggleRepasse(p: Parceiro) {
+    const novo = !p.repasse
+    const { error } = await supabase.from('parceiros').update({ repasse: novo }).eq('id', p.id)
+    if (error) { window.alert('Erro ao atualizar repasse: ' + error.message); return }
+    setParceiros(prev => prev.map(x => x.id === p.id ? { ...x, repasse: novo } : x))
+  }
+
+  async function excluirParceiro(id: string, nome: string) {
+    if (!gestor) return
+    if (!window.confirm(`Excluir o parceiro "${nome}"? As indicações dele continuam na lista, sem parceiro vinculado.`)) return
+    const { error } = await supabase.from('parceiros').delete().eq('id', id)
+    if (error) { window.alert('Erro ao excluir: ' + error.message); return }
     loadData(gestor)
   }
 
@@ -701,8 +716,8 @@ export default function GestorDashboard() {
 
             {/* Lista completa */}
             <div style={{ background:'#fff', borderRadius:14, border:'1px solid #E2E8F0', overflow:'hidden' }}>
-              <div style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px', gap:8, padding:'10px 16px', background:'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
-                {['Nome','Especialidade','Contato','Cadastro','Status','QR Code'].map(h => (
+              <div style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px 90px 90px', gap:8, padding:'10px 16px', background:'#F8FAFC', borderBottom:'1px solid #E2E8F0' }}>
+                {['Nome','Especialidade','Contato','Cadastro','Status','QR Code','Repasse','Excluir'].map(h => (
                   <div key={h} style={{ fontSize:11, fontWeight:600, color:'#94A3B8', textTransform:'uppercase', letterSpacing:'.05em' }}>{h}</div>
                 ))}
               </div>
@@ -716,7 +731,7 @@ export default function GestorDashboard() {
                   ? { label:'Pendente',  color:'#D97706', bg:'#FEF3C7' }
                   : { label:'Rejeitado', color:'#DC2626', bg:'#FEF2F2' }
                 return (
-                  <div key={p.id} style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px', gap:8, padding:'12px 16px', borderBottom: i < parceiros.length-1 ? '1px solid #F1F5F9':'none', alignItems:'center', background: p.status==='pendente' ? '#FFFDF5':'#fff' }}>
+                  <div key={p.id} style={{ display:'grid', gridTemplateColumns:'1.6fr 1fr 1fr 80px 100px 100px 90px 90px', gap:8, padding:'12px 16px', borderBottom: i < parceiros.length-1 ? '1px solid #F1F5F9':'none', alignItems:'center', background: p.status==='pendente' ? '#FFFDF5':'#fff' }}>
                     <div>
                       <div style={{ fontSize:13, fontWeight:600, color:N }}>{p.nome}</div>
                       {p.email && <div style={{ fontSize:11, color:'#94A3B8' }}>{p.email}</div>}
@@ -743,6 +758,16 @@ export default function GestorDashboard() {
                       ) : (
                         <span style={{ fontSize:11, color:'#CBD5E1' }}>—</span>
                       )}
+                    </div>
+                    <div>
+                      <button onClick={() => toggleRepasse(p)} title="Clique para alterar"
+                        style={{ padding:'4px 12px', borderRadius:20, border:'none', fontSize:11, fontWeight:600, cursor:'pointer', background: p.repasse ? '#DCFCE7' : '#F1F5F9', color: p.repasse ? G : '#64748B' }}>
+                        {p.repasse ? 'Sim' : 'Não'}
+                      </button>
+                    </div>
+                    <div>
+                      <button onClick={() => excluirParceiro(p.id, p.nome)} title="Excluir parceiro"
+                        style={{ border:'1px solid #FCA5A5', background:'#FEF2F2', color:'#DC2626', padding:'4px 8px', borderRadius:7, fontSize:11, cursor:'pointer' }}>🗑 Excluir</button>
                     </div>
                   </div>
                 )
