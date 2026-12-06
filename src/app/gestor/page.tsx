@@ -30,11 +30,8 @@ const STATUS_CFG: Record<string, {label:string, color:string, bg:string}> = {
 
 type Tab = 'dashboard' | 'indicacoes' | 'parceiros' | 'digital'
 const CANAIS: {v:string; l:string}[] = [
-  { v:'google',       l:'🔎 Google' },
-  { v:'site',         l:'🌐 Site' },
-  { v:'instagram',    l:'📸 Instagram' },
-  { v:'facebook',     l:'📘 Facebook' },
-  { v:'outras_redes', l:'📱 Outras redes' },
+  { v:'buscador',      l:'🔎 Buscador (site)' },
+  { v:'redes_sociais', l:'📱 Redes sociais' },
 ]
 type Gestor = {id:string; nome:string; email:string; role:string; unidade_id:string; unidades:{nome:string}|null}
 type Indicacao = {
@@ -408,6 +405,9 @@ export default function GestorDashboard() {
     return dt >= dataIni && dt <= dataFim
   })
   const digitalPorCanal = CANAIS.map(c => ({ label: c.l, value: digitaisFiltradas.filter(d => d.canal === c.v).length }))
+  const digitalPorStatus = Object.entries(STATUS_CFG)
+    .map(([k, cfg]) => ({ name: cfg.label, value: digitaisFiltradas.filter(d => d.status === k).length, color: cfg.color }))
+    .filter(d => d.value > 0)
   const digitalAtendidos = new Set(digitaisFiltradas.filter(d => ['avaliado','tratamento','finalizado'].includes(d.status)).map(d => d.paciente_nome.toLowerCase().trim())).size
 
   return (
@@ -514,7 +514,16 @@ export default function GestorDashboard() {
                 <KpiCard label="Atendidos" value={digitalAtendidos} color={G} />
                 <KpiCard label="Aguardando contato" value={digitaisFiltradas.filter(d => d.status === 'aguardando').length} color='#92400E' />
               </div>
-              <HBarChart data={digitalPorCanal} />
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:20 }}>
+                <div>
+                  <div style={{ fontSize:12, fontWeight:600, color:'#64748B', marginBottom:10 }}>Por canal</div>
+                  <HBarChart data={digitalPorCanal} />
+                </div>
+                <div>
+                  <div style={{ fontSize:12, fontWeight:600, color:'#64748B', marginBottom:10 }}>Status — origem digital</div>
+                  <DonutChart data={digitalPorStatus} />
+                </div>
+              </div>
             </div>
 
             {/* Top parceiros */}
