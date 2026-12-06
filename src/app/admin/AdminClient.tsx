@@ -142,7 +142,7 @@ function ConfirmModal({ msg, onConfirm, onCancel }:{ msg:string; onConfirm:()=>v
 export default function AdminClient() {
   const router = useRouter()
   const [admin, setAdmin] = useState<{nome:string;email:string}|null>(null)
-  const [tab, setTab] = useState<'dashboard'|'gestores'|'parceiros'|'pacientes'|'senha'>('dashboard')
+  const [tab, setTab] = useState<'dashboard'|'gestores'|'parceiros'|'pacientes'|'digital'|'senha'>('dashboard')
 
   const [gestores,    setGestores]    = useState<Gestor[]>([])
   const [parceiros,   setParceiros]   = useState<Parceiro[]>([])
@@ -179,6 +179,13 @@ export default function AdminClient() {
   const [formInd,   setFormInd]   = useState({ id:'', paciente_nome:'', paciente_telefone:'', observacoes:'', responsavel:'', status:'aguardando', modelo:'consultoria', data_indicacao:'', parceiro_id:'', unidade_id:'' })
   const [savingInd, setSavingInd] = useState(false)
   const [erroInd,   setErroInd]   = useState('')
+
+  // Origem digital (lançamento pelo admin, por unidade)
+  const [digFiltUn, setDigFiltUn] = useState('todas')
+  const [modalDig, setModalDig] = useState(false)
+  const [formDig, setFormDig] = useState({ paciente_nome:'', paciente_telefone:'', canal:'buscador', status:'aguardando', data_indicacao:'', observacoes:'', unidade_id:'' })
+  const [savingDig, setSavingDig] = useState(false)
+  const [erroDig, setErroDig] = useState('')
 
   // Confirmação exclusão
   const [confirmDelete, setConfirmDelete] = useState<{tipo:'gestor'|'parceiro'|'indicacao'; id:string; nome:string}|null>(null)
@@ -393,6 +400,30 @@ export default function AdminClient() {
     setModalInd(null); loadAll()
   }
 
+  // ─── AÇÕES ORIGEM DIGITAL ─────────────────────────────────────────────────
+  function abrirNovoDig() { setFormDig({paciente_nome:'',paciente_telefone:'',canal:'buscador',status:'aguardando',data_indicacao:new Date().toISOString().split('T')[0],observacoes:'',unidade_id:digFiltUn!=='todas'?digFiltUn:''}); setErroDig(''); setModalDig(true) }
+  async function salvarDig() {
+    setErroDig('')
+    if (!formDig.unidade_id) { setErroDig('Selecione a unidade.'); return }
+    if (!formDig.paciente_nome.trim()) { setErroDig('Nome do paciente é obrigatório.'); return }
+    setSavingDig(true)
+    const {error} = await supabase.from('indicacoes').insert({
+      paciente_nome:formDig.paciente_nome.trim(),
+      paciente_telefone:formDig.paciente_telefone.trim()||null,
+      observacoes:formDig.observacoes.trim()||null,
+      origem:'digital', canal:formDig.canal, modelo:'consultoria',
+      status:formDig.status, data_indicacao:formDig.data_indicacao||new Date().toISOString(),
+      parceiro_id:null, unidade_id:formDig.unidade_id,
+    })
+    setSavingDig(false)
+    if (error) { setErroDig('Erro: '+error.message); return }
+    setModalDig(false); loadAll()
+  }
+  async function updateStatusDig(id:string, novo:string) {
+    await supabase.from('indicacoes').update({status:novo}).eq('id',id)
+    loadAll()
+  }
+
   // ─── EXCLUSÃO ─────────────────────────────────────────────────────────────
   async function executarDelete() {
     if (!confirmDelete) return
@@ -429,11 +460,37 @@ export default function AdminClient() {
 
   if (!admin) return null
 
+  const digLista = indicacoes.filter(i => i.origem==='digital' && (digFiltUn==='todas' || i.unidade_id===digFiltUn))
+
+  const ModalDig = modalDig ? (
+    <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:1000}}>
+      <div style={{background:'#fff',borderRadius:16,padding:28,width:500,boxShadow:'0 20px 60px rgba(0,0,0,.2)',maxHeight:'92vh',overflowY:'auto'}}>
+        <h3 style={{fontSize:16,fontWeight:700,color:N,margin:'0 0 6px'}}>🌐 Novo lançamento — origem digital</h3>
+        <p style={{fontSize:12,color:'#64748B',margin:'0 0 20px'}}>Paciente que chegou pelo Google, site ou redes sociais.</p>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+          <div style={{gridColumn:'1/-1'}}>{fieldLabel('Unidade *')}<select value={formDig.unidade_id} onChange={e=>setFormDig(v=>({...v,unidade_id:e.target.value}))} style={inp()}><option value="">Selecione a unidade</option>{unidades.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</select></div>
+          <div style={{gridColumn:'1/-1'}}>{fieldLabel('Paciente *')}<input value={formDig.paciente_nome} onChange={e=>setFormDig(v=>({...v,paciente_nome:e.target.value}))} style={inp()} placeholder="Nome completo" /></div>
+          <div>{fieldLabel('Telefone')}<input value={formDig.paciente_telefone} onChange={e=>setFormDig(v=>({...v,paciente_telefone:e.target.value}))} style={inp()} placeholder="(00) 00000-0000" /></div>
+          <div>{fieldLabel('Canal *')}<select value={formDig.canal} onChange={e=>setFormDig(v=>({...v,canal:e.target.value}))} style={inp()}>{CANAIS.map(c=><option key={c.v} value={c.v}>{c.l}</option>)}</select></div>
+          <div>{fieldLabel('Data')}<input type="date" value={formDig.data_indicacao} onChange={e=>setFormDig(v=>({...v,data_indicacao:e.target.value}))} style={inp()} /></div>
+          <div>{fieldLabel('Status')}<select value={formDig.status} onChange={e=>setFormDig(v=>({...v,status:e.target.value}))} style={inp()}>{STATUS_IND.map(s=><option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></div>
+          <div style={{gridColumn:'1/-1'}}>{fieldLabel('Observações')}<textarea value={formDig.observacoes} onChange={e=>setFormDig(v=>({...v,observacoes:e.target.value}))} style={{...inp(),minHeight:64,resize:'vertical'}} /></div>
+        </div>
+        {erroDig&&<p style={{color:DANGER,fontSize:12,margin:'12px 0 0'}}>{erroDig}</p>}
+        <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:16}}>
+          <button onClick={()=>setModalDig(false)} style={{padding:'9px 18px',borderRadius:8,border:'1px solid #CBD5E1',background:'#fff',color:'#64748B',fontWeight:600,fontSize:13,cursor:'pointer'}}>Cancelar</button>
+          <button onClick={salvarDig} disabled={savingDig} style={btn(G,savingDig)}>{savingDig?'Salvando...':'Salvar lançamento'}</button>
+        </div>
+      </div>
+    </div>
+  ) : null
+
   const SIDEBAR=[
     {key:'dashboard' as const, icon:'📊', label:'Dashboard'},
     {key:'gestores'  as const, icon:'👔', label:'Gestores'},
     {key:'parceiros' as const, icon:'🤝', label:'Parceiros'},
     {key:'pacientes' as const, icon:'🏥', label:'Pacientes'},
+    {key:'digital' as const, icon:'🌐', label:'Origem Digital'},
     {key:'senha'     as const, icon:'🔑', label:'Senhas'},
   ]
 
@@ -546,7 +603,7 @@ export default function AdminClient() {
         <div style={{background:'#fff',borderBottom:'1px solid #E2E8F0',padding:'16px 28px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
           <div>
             <h1 style={{fontSize:20,fontWeight:700,color:N,margin:0}}>
-              {tab==='dashboard'&&'📊 Dashboard Geral'}{tab==='gestores'&&'👔 Gestores'}{tab==='parceiros'&&'🤝 Parceiros'}{tab==='pacientes'&&'🏥 Pacientes / Indicações'}{tab==='senha'&&'🔑 Recuperação de Senha'}
+              {tab==='dashboard'&&'📊 Dashboard Geral'}{tab==='gestores'&&'👔 Gestores'}{tab==='parceiros'&&'🤝 Parceiros'}{tab==='pacientes'&&'🏥 Pacientes / Indicações'}{tab==='digital'&&'🌐 Origem Digital'}{tab==='senha'&&'🔑 Recuperação de Senha'}
             </h1>
             <p style={{fontSize:12,color:'#64748B',margin:'2px 0 0'}}>Meu Dentista em Casa — Painel Administrativo</p>
           </div>
@@ -577,18 +634,6 @@ export default function AdminClient() {
                 <h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Top 5 parceiros por indicações</h3>
                 {top5Parceiros.length===0?<div style={{textAlign:'center',color:'#94A3B8',padding:'20px 0',fontSize:13}}>Nenhuma indicação de parceiro no período</div>:<HBarChart data={top5Parceiros.map(p=>({name:`${p.nome} (${p.esp})`,value:p.total}))} color={G}/>}
               </div>
-              <div style={{background:'#fff',borderRadius:14,padding:20,border:'1px solid #E2E8F0',marginBottom:20}}>
-                <h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Origem digital — período</h3>
-                <div style={{display:'flex',gap:16,flexWrap:'wrap',marginBottom:16}}>
-                  <KpiCard label="Lançamentos digitais" value={digitaisFiltDash.length} sub="no período" color={N} icon="🌐"/>
-                  <KpiCard label="Atendidos" value={digitalAtendidos} sub="pacientes únicos" color={G} icon="✅"/>
-                  <KpiCard label="Aguardando contato" value={digitaisFiltDash.filter(i=>i.status==='aguardando').length} sub="pendentes" color={WARN} icon="⏳"/>
-                </div>
-                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20}}>
-                  <div><div style={{fontSize:12,fontWeight:600,color:'#64748B',marginBottom:10}}>Por canal</div><HBarChart data={digitalPorCanal} color={TEAL}/></div>
-                  <div><div style={{fontSize:12,fontWeight:600,color:'#64748B',marginBottom:10}}>Status — origem digital</div><DonutChart data={digitalPorStatus}/></div>
-                </div>
-              </div>
               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20,marginBottom:20}}>
                 <div style={{background:'#fff',borderRadius:14,padding:20,border:'1px solid #E2E8F0'}}><h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Indicações por Mês</h3>{indsPorMes.length===0?<div style={{textAlign:'center',color:'#94A3B8',padding:'40px 0',fontSize:13}}>Sem dados</div>:<VBarChart data={indsPorMes.map(d=>({name:d.mes,value:d.total}))} color={G}/>}</div>
                 <div style={{background:'#fff',borderRadius:14,padding:20,border:'1px solid #E2E8F0'}}><h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Status das Indicações</h3><DonutChart data={statusData}/></div>
@@ -605,6 +650,19 @@ export default function AdminClient() {
                     <thead><tr style={{background:'#F8FAFC'}}>{['Gestor','Unidade','Status','Parceiros','Indicações','Atendidos','Conversão'].map(h=><th key={h} style={{padding:'10px 14px',textAlign:'left',color:'#475569',fontWeight:600,borderBottom:'1px solid #E2E8F0',whiteSpace:'nowrap'}}>{h}</th>)}</tr></thead>
                     <tbody>{gestores.map((g,idx)=>{const uid=gestorUid(g);const pC=parceiros.filter(p=>p.unidade_id===uid).length;const iC=indicacoes.filter(i=>i.unidade_id===uid).length;const aC=new Set(indicacoes.filter(i=>i.unidade_id===uid&&['avaliado','tratamento','finalizado'].includes(i.status)).map(i=>i.paciente_nome.toLowerCase().trim())).size;const conv=iC>0?Math.round(aC/iC*100):0;return(<tr key={g.id} style={{background:idx%2===0?'#fff':'#F8FAFC'}}><td style={{padding:'10px 14px',color:N,fontWeight:500}}>{g.nome}</td><td style={{padding:'10px 14px',color:'#64748B'}}>{(g.unidades as any)?.nome??'—'}</td><td style={{padding:'10px 14px'}}><span style={{background:g.status==='inativo'?DANGER+'18':G+'18',color:g.status==='inativo'?DANGER:G,borderRadius:20,padding:'2px 10px',fontSize:11,fontWeight:600}}>{g.status==='inativo'?'⏸ Pausado':'● Ativo'}</span></td><td style={{padding:'10px 14px',color:TEAL,fontWeight:600}}>{pC}</td><td style={{padding:'10px 14px',color:N}}>{iC}</td><td style={{padding:'10px 14px',color:G,fontWeight:600}}>{aC}</td><td style={{padding:'10px 14px'}}><span style={{background:conv>=50?G+'18':WARN+'18',color:conv>=50?G:WARN,borderRadius:20,padding:'2px 10px',fontSize:11,fontWeight:600}}>{conv}%</span></td></tr>)})}</tbody>
                   </table>
+                </div>
+              </div>
+
+              <div style={{background:'#fff',borderRadius:14,padding:20,border:'1px solid #E2E8F0',marginTop:20}}>
+                <h3 style={{fontSize:14,fontWeight:600,color:N,margin:'0 0 16px'}}>Origem digital — período</h3>
+                <div style={{display:'flex',gap:16,flexWrap:'wrap',marginBottom:16}}>
+                  <KpiCard label="Lançamentos digitais" value={digitaisFiltDash.length} sub="no período" color={N} icon="🌐"/>
+                  <KpiCard label="Atendidos" value={digitalAtendidos} sub="pacientes únicos" color={G} icon="✅"/>
+                  <KpiCard label="Aguardando contato" value={digitaisFiltDash.filter(i=>i.status==='aguardando').length} sub="pendentes" color={WARN} icon="⏳"/>
+                </div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:20}}>
+                  <div><div style={{fontSize:12,fontWeight:600,color:'#64748B',marginBottom:10}}>Por canal</div><HBarChart data={digitalPorCanal} color={TEAL}/></div>
+                  <div><div style={{fontSize:12,fontWeight:600,color:'#64748B',marginBottom:10}}>Status — origem digital</div><DonutChart data={digitalPorStatus}/></div>
                 </div>
               </div>
             </div>
@@ -728,6 +786,51 @@ export default function AdminClient() {
                   </tbody>
                 </table>
                 {indsFiltPac.length===0&&<div style={{textAlign:'center',color:'#94A3B8',padding:40,fontSize:13}}>Nenhuma indicação encontrada com estes filtros</div>}
+              </div>
+            </div>
+          )}
+
+          {/* ══════ ORIGEM DIGITAL ══════ */}
+          {tab==='digital'&&(
+            <div>
+              {ModalDig}
+              <div style={{display:'flex',gap:12,alignItems:'flex-end',flexWrap:'wrap',marginBottom:20,background:'#fff',padding:'16px 20px',borderRadius:12,border:'1px solid #E2E8F0'}}>
+                <div><label style={{fontSize:11,fontWeight:600,color:'#64748B',display:'block',marginBottom:4}}>Unidade</label><select value={digFiltUn} onChange={e=>setDigFiltUn(e.target.value)} style={inp('240px')}><option value="todas">Todas as unidades</option>{unidades.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}</select></div>
+                <button onClick={abrirNovoDig} style={btn(G)}>+ Novo lançamento</button>
+                <div style={{marginLeft:'auto',fontSize:12,color:'#64748B'}}>{digLista.length} lançamento{digLista.length!==1?'s':''}</div>
+              </div>
+              <div style={{background:'#fff',borderRadius:14,border:'1px solid #E2E8F0',overflow:'hidden'}}>
+                <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+                  <thead>
+                    <tr style={{background:'#F8FAFC'}}>
+                      {['Paciente','Canal','Unidade','Data','Status','Ações'].map(h=><th key={h} style={{padding:'12px 14px',textAlign:'left',color:'#475569',fontWeight:600,borderBottom:'1px solid #E2E8F0',whiteSpace:'nowrap'}}>{h}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {digLista.map((d,idx)=>{
+                      const uni=unidades.find(u=>u.id===d.unidade_id)
+                      const canal=CANAIS.find(c=>c.v===d.canal)
+                      return(
+                        <tr key={d.id} style={{background:idx%2===0?'#fff':'#F8FAFC'}}>
+                          <td style={{padding:'11px 14px',color:N,fontWeight:500}}>
+                            <div>{d.paciente_nome}</div>
+                            {d.paciente_telefone&&<div style={{fontSize:11,color:'#94A3B8',marginTop:2}}>{d.paciente_telefone}</div>}
+                          </td>
+                          <td style={{padding:'11px 14px',color:'#64748B',fontSize:12}}>{canal?.l??'—'}</td>
+                          <td style={{padding:'11px 14px',color:TEAL,fontSize:12,fontWeight:600}}>{uni?.nome??'—'}</td>
+                          <td style={{padding:'11px 14px',color:'#64748B',whiteSpace:'nowrap',fontSize:12}}>{new Date(d.data_indicacao).toLocaleDateString('pt-BR')}</td>
+                          <td style={{padding:'11px 14px'}}>
+                            <select value={d.status} onChange={e=>updateStatusDig(d.id,e.target.value)} style={{...inp('170px'),padding:'5px 8px'}}>
+                              {STATUS_IND.map(s=><option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+                            </select>
+                          </td>
+                          <td style={{padding:'11px 14px'}}><button onClick={()=>setConfirmDelete({tipo:'indicacao',id:d.id,nome:d.paciente_nome})} style={btnOutline(DANGER)}>🗑</button></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {digLista.length===0&&<div style={{textAlign:'center',color:'#94A3B8',padding:40,fontSize:13}}>Nenhum lançamento de origem digital{digFiltUn!=='todas'?' nesta unidade':''}</div>}
               </div>
             </div>
           )}
